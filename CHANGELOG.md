@@ -1,3 +1,18 @@
+## 2.0.0
+
+* Redesigned the browser log viewer with a cleaner, more professional layout.
+* Added light and dark mode (light by default), with a toggle that is remembered.
+* Added method filters (GET, POST, PUT, PATCH, DELETE and custom methods) and status filters (Pending, 2xx, 3xx, 4xx, 5xx).
+* Added Include / Exclude URL filters to hide noisy, repeated API calls, plus a one-click "Hide endpoint" action.
+* Request and response are now shown on separate tabs, with syntax-highlighted JSON.
+* Copy URL, headers, request, status, duration or response individually, or use "Copy all" with selectable fields. Added "Copy as cURL".
+* Added keyboard shortcuts (`/` to filter, `↑` / `↓` to navigate) and automatic reconnect when the app restarts.
+* Improved readability with larger text and higher-contrast colors.
+* Fixed non-ASCII characters being garbled in the log viewer (page is now served as UTF-8).
+* Fixed request/response bodies containing HTML or `</script>` breaking the log viewer.
+* Fixed a memory leak where closed browser tabs kept receiving log updates.
+* Added a `/logs.json` endpoint that returns the current logs.
+
 ## 1.1.2
 
 * Exception Response update.
