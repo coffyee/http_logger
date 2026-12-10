@@ -7,8 +7,18 @@
 
 - Log HTTP requests and responses in real-time.
 - View logs on a web browser using a provided URL.
-- Supports different HTTP methods: GET, POST, and POST_FILE.
+- Supports different HTTP methods: GET, POST, PUT, PATCH, DELETE, POST_FILE and any custom label.
 - Simple initialization and usage.
+
+### Log viewer
+
+- Light and dark mode (follows your system setting, with a toggle in the top bar).
+- Filter by method (GET, POST, …) and by status (Pending, 2xx, 3xx, 4xx, 5xx).
+- **Include / Exclude** URL filters: comma-separated text matched against the URL. Use *Exclude* to hide noisy, repeated calls (e.g. `context, /heartbeat`), or click **Hide endpoint** on a request to exclude its path in one click.
+- Separate **Request** and **Response** tabs with syntax-highlighted JSON.
+- Copy any field on its own (URL, headers, request, status, duration, response), use **Copy all** (choose the fields from its menu), or copy the request as a **cURL** command.
+- Keyboard shortcuts: `/` focuses the filter, `↑` / `↓` move through requests.
+- Filters, theme and panel width are remembered between page loads, and the page reconnects automatically if the app restarts.
 
 ## Getting Started
 

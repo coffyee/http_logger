@@ -141,6 +141,50 @@ class _HttpLoggerExampleState extends State<HttpLoggerExample> {
     });
   }
 
+  // PUT / DELETE requests to try the method filter in the log viewer.
+  Future<void> _makeRequest(String method) async {
+    var url = 'https://jsonplaceholder.typicode.com/posts/1';
+    var headers = {"Content-Type": "application/json"};
+    var requestBody = '{"id": 1, "title": "updated"}';
+
+    final response = await HttpLog.run<http.Response>(
+      method: method,
+      url: url,
+      header: headers,
+      request: method == 'PUT' ? requestBody : null,
+      function:
+          () =>
+              method == 'PUT'
+                  ? http.put(
+                    Uri.parse(url),
+                    headers: headers,
+                    body: requestBody,
+                  )
+                  : http.delete(Uri.parse(url), headers: headers),
+      statusCode: (r) => r.statusCode,
+      resBody: (r) => r.body,
+    );
+
+    setState(() {
+      _response = response.body;
+    });
+  }
+
+  // Fires the same call repeatedly, like a polling endpoint. Use the
+  // viewer's Exclude filter (e.g. "comments") to hide this noise.
+  Future<void> _makeRepeatedRequests() async {
+    for (var i = 0; i < 5; i++) {
+      var url = 'https://jsonplaceholder.typicode.com/comments?postId=1';
+      await HttpLog.run<http.Response>(
+        method: "GET",
+        url: url,
+        function: () => http.get(Uri.parse(url)),
+        statusCode: (r) => r.statusCode,
+        resBody: (r) => r.body,
+      );
+    }
+  }
+
   @override
   void dispose() {
     super.dispose();
@@ -168,6 +212,21 @@ class _HttpLoggerExampleState extends State<HttpLoggerExample> {
             ElevatedButton(
               onPressed: _makePostRequest,
               child: const Text('Make POST Request'),
+            ),
+
+            ElevatedButton(
+              onPressed: () => _makeRequest('PUT'),
+              child: const Text('Make PUT Request'),
+            ),
+
+            ElevatedButton(
+              onPressed: () => _makeRequest('DELETE'),
+              child: const Text('Make DELETE Request'),
+            ),
+
+            ElevatedButton(
+              onPressed: _makeRepeatedRequests,
+              child: const Text('Make Repeated Requests (x5)'),
             ),
             const SizedBox(height: 20),
             const Text('Response:'),
