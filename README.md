@@ -13,11 +13,11 @@
 ### Log viewer
 
 - Light and dark mode (follows your system setting, with a toggle in the top bar).
-- Filter by method (GET, POST, …) and by status (Pending, 2xx, 3xx, 4xx, 5xx).
-- **Include / Exclude** URL filters: comma-separated text matched against the URL. Use *Exclude* to hide noisy, repeated calls (e.g. `context, /heartbeat`), or click **Hide endpoint** on a request to exclude its path in one click.
-- Separate **Request** and **Response** tabs with syntax-highlighted JSON.
-- Copy any field on its own (URL, headers, request, status, duration, response), use **Copy all** (choose the fields from its menu), or copy the request as a **cURL** command.
-- Keyboard shortcuts: `/` focuses the filter, `↑` / `↓` move through requests.
+- A **Filters** popup to filter by method (GET, POST, …) and by status (Pending, 2xx, 3xx, 4xx, 5xx).
+- **Include / Exclude** URL filters: comma-separated text matched against the URL. Use *Exclude* to hide noisy, repeated calls (e.g. `context, /heartbeat`), or click **Hide endpoint** on a request to exclude its path in one click (click **Show endpoint** to undo).
+- Separate **Headers**, **Request** and **Response** tabs with syntax-highlighted JSON.
+- Copy any field on its own (URL, headers, request, status, duration, response), or use **Copy all** (choose the fields from its menu). Copy all stays pinned next to the tabs while you scroll.
+- Keyboard shortcuts: `/` opens the filters, `↑` / `↓` move through requests.
 - Filters, theme and panel width are remembered between page loads, and the page reconnects automatically if the app restarts.
 
 ## Getting Started
@@ -26,7 +26,7 @@ To start using `flutter_http_logger`, add it to your `pubspec.yaml` file:
 
 ```yaml
 dependencies:
-  flutter_http_logger: 2.0.0
+  flutter_http_logger: 2.0.1
 ```
 
 Then, import the package:

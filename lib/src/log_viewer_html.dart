@@ -27,7 +27,8 @@ const String logViewerHtml = r'''
     --border: #dde1e6; --border-strong: #c3cad3;
     --text: #0f172a; --muted: #334155; --faint: #556274;
     --accent: #2563eb; --accent-hover: #1d4ed8; --accent-soft: rgba(37, 99, 235, .10); --on-accent: #fff;
-    --selected: #eaf1ff; --selected-bar: #2563eb;
+    --selected: #d3e2ff; --selected-hover: #c7daff; --selected-bar: #1d4ed8;
+    --pending-row: #fff6dc; --pending-row-hover: #ffefc2;
     --code-bg: #f8fafc;
     --ok: #0f6b2c; --ok-soft: rgba(15, 107, 44, .12);
     --info: #0550ae; --info-soft: rgba(5, 80, 174, .12);
@@ -43,7 +44,8 @@ const String logViewerHtml = r'''
     --border: #2a313c; --border-strong: #3a424e;
     --text: #f0f6fc; --muted: #c0c8d2; --faint: #9aa4b0;
     --accent: #4c8dff; --accent-hover: #6aa1ff; --accent-soft: rgba(76, 141, 255, .15); --on-accent: #fff;
-    --selected: #1b2a42; --selected-bar: #4c8dff;
+    --selected: #1f3b66; --selected-hover: #244573; --selected-bar: #6aa1ff;
+    --pending-row: rgba(210, 153, 34, .13); --pending-row-hover: rgba(210, 153, 34, .2);
     --code-bg: #0d1117;
     --ok: #3fb950; --ok-soft: rgba(63, 185, 80, .15);
     --info: #58a6ff; --info-soft: rgba(88, 166, 255, .15);
@@ -113,13 +115,25 @@ const String logViewerHtml = r'''
   .icon-btn:hover { background: var(--hover); border-color: var(--border); color: var(--text); }
   .icon-btn.tiny { height: 24px; padding: 0 5px; }
 
-  /* ---------- Filter bar ---------- */
-  .filters {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 16px;
-    background: var(--panel); border-bottom: 1px solid var(--border);
+  /* ---------- Filter popover ---------- */
+  .fwrap { position: relative; }
+  .btn.active-filters { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .badge {
+    min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center;
+    background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700;
   }
+  .badge[hidden] { display: none; }
+  .fpanel {
+    position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: min(600px, calc(100vw - 24px));
+    background: var(--panel); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--shadow);
+  }
+  .fpanel[hidden] { display: none; }
+  .fp-section { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+  .fp-label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .fp-hint { font-size: 12.5px; color: var(--faint); }
+  .fp-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 16px; background: var(--panel-2); border-radius: 0 0 10px 10px; }
   .field {
-    display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 9px; min-width: 250px;
+    display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 9px; min-width: 0;
     border: 1px solid var(--border-strong); border-radius: 6px; background: var(--panel);
   }
   .field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -148,7 +162,7 @@ const String logViewerHtml = r'''
   /* ---------- Layout ---------- */
   .main { flex: 1; display: flex; min-height: 0; }
   .list { width: 480px; min-width: 260px; max-width: 75%; display: flex; flex-direction: column; background: var(--panel); }
-  .list-scroll { flex: 1; overflow-y: auto; }
+  .list-scroll { flex: 1; overflow-y: auto; position: relative; overflow-anchor: none; }
   .list-foot { padding: 6px 12px; border-top: 1px solid var(--border); font-size: 12px; color: var(--faint); }
   kbd {
     font: 11.5px ui-monospace, Menlo, monospace; padding: 1px 5px; border-radius: 4px;
@@ -156,18 +170,21 @@ const String logViewerHtml = r'''
   }
   .resizer { width: 5px; flex: none; cursor: col-resize; border-left: 1px solid var(--border); background: transparent; }
   .resizer:hover, .resizer.dragging { background: var(--accent-soft); border-left-color: var(--accent); }
-  .detail { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg); }
+  .detail { flex: 1; min-width: 0; position: relative; overflow-y: auto; background: var(--bg); }
 
   /* ---------- List rows ---------- */
   .row {
     display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 12px; align-items: center;
-    padding: 10px 14px 10px 11px; border-bottom: 1px solid var(--border); border-left: 3px solid transparent;
+    padding: 10px 14px 10px 11px; border-bottom: 1px solid var(--border); border-left: 4px solid transparent;
     cursor: pointer;
   }
   .row:hover { background: var(--hover); }
-  .row.selected { background: var(--selected); border-left-color: var(--selected-bar); }
+  .row.pending { background: var(--pending-row); border-left-color: var(--pending); }
+  .row.pending:hover { background: var(--pending-row-hover); }
+  .row.selected, .row.selected:hover { background: var(--selected); border-left-color: var(--selected-bar); }
+  .row.selected:hover { background: var(--selected-hover); }
   .row-main { min-width: 0; }
-  .row-path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row-path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row-meta { font-size: 12.5px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
   .row-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
   .dur { font-size: 12.5px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -199,7 +216,7 @@ const String logViewerHtml = r'''
   /* ---------- Detail ---------- */
   .dh { padding: 14px 20px 12px; background: var(--panel); border-bottom: 1px solid var(--border); }
   .dh-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .dh-url { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; font-weight: 500; word-break: break-all; }
+  .dh-url { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15.5px; font-weight: 700; color: var(--text); word-break: break-all; }
   .dh-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
   .dh-meta { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 13.5px; font-weight: 500; flex-wrap: wrap; }
   .meta-item { display: inline-flex; align-items: center; gap: 5px; }
@@ -219,16 +236,18 @@ const String logViewerHtml = r'''
   .menu-sep { height: 1px; background: var(--border); margin: 6px 2px; }
   .menu-links { display: flex; gap: 4px; padding: 0 2px; }
 
-  .tabs { display: flex; gap: 2px; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  .tabs { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 2px; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
   .tab {
     display: inline-flex; align-items: center; gap: 8px; padding: 12px 16px; margin-bottom: -1px; font-size: 14.5px;
     border: 0; border-bottom: 2px solid transparent; background: none; cursor: pointer;
     font-weight: 600; color: var(--muted);
   }
   .tab:hover { color: var(--text); }
+  .tabs-actions { margin-left: auto; padding: 6px 0; display: flex; align-items: center; }
   .tab.active { color: var(--text); border-bottom-color: var(--accent); }
   .tab .status { font-size: 11.5px; padding: 0 6px; }
-  .detail-body { flex: 1; overflow: auto; padding: 16px 20px 24px; }
+  .tab-count { font-size: 12px; font-weight: 700; color: var(--muted); background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px; padding: 0 7px; }
+  .detail-body { padding: 16px 20px 28px; }
 
   .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 14px; overflow: hidden; }
   .card-h {
@@ -250,12 +269,8 @@ const String logViewerHtml = r'''
   table.kv tr:first-child td { border-top: 0; }
   table.kv td.k { width: 32%; color: var(--muted); font-weight: 600; }
 
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 14px; }
-  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
-  .stat-label { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); min-height: 24px; }
-  .stat-value { font-size: 21px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
 
-  .empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 40px 20px; text-align: center; color: var(--muted); }
+  .empty { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 40px 20px; text-align: center; color: var(--muted); }
   .empty-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--border); color: var(--faint); margin-bottom: 6px; }
   .empty-title { font-weight: 700; color: var(--text); font-size: 16px; }
   .empty-sub { font-size: 14px; max-width: 360px; }
@@ -293,29 +308,37 @@ const String logViewerHtml = r'''
   <span id="conn" class="conn connecting"><span class="dot"></span><span id="connText">Connecting…</span></span>
   <div class="spacer"></div>
   <span id="count" class="count"></span>
+  <div class="fwrap">
+    <button id="filterBtn" class="btn" title="Filter requests (/)"><span data-icon="filter"></span>Filters<span id="filterBadge" class="badge" hidden></span><span data-icon="chevron"></span></button>
+    <div id="filterPanel" class="fpanel" hidden>
+      <div class="fp-section">
+        <div class="fp-label">URL contains</div>
+        <label class="field" title="Show only requests whose URL contains any of these (comma separated)">
+          <span class="field-label inc">Include</span>
+          <input id="incInput" type="search" placeholder="e.g. /orders, auth" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="field" title="Hide requests whose URL contains any of these (comma separated)">
+          <span class="field-label exc">Exclude</span>
+          <input id="excInput" type="search" placeholder="e.g. context, /heartbeat" autocomplete="off" spellcheck="false">
+        </label>
+        <div class="fp-hint">Separate multiple values with commas. Use Exclude to hide noisy, repeated calls.</div>
+      </div>
+      <div class="fp-section"><div class="fp-label">Method</div><div class="group" id="methodChips"></div></div>
+      <div class="fp-section"><div class="fp-label">Status</div><div class="group" id="statusChips"></div></div>
+      <div class="fp-foot">
+        <button id="resetBtn" class="btn" title="Reset all filters"><span data-icon="reset"></span>Reset filters</button>
+        <button id="filterDone" class="btn btn-primary">Done</button>
+      </div>
+    </div>
+  </div>
   <button id="themeBtn" class="btn btn-icon" title="Toggle theme"></button>
   <button id="clearBtn" class="btn btn-danger" title="Clear all logs"><span data-icon="trash"></span>Clear</button>
 </header>
 
-<div class="filters">
-  <label class="field" title="Show only requests whose URL contains any of these (comma separated)">
-    <span class="field-label inc">Include</span>
-    <input id="incInput" type="search" placeholder="e.g. /orders, auth" autocomplete="off" spellcheck="false">
-  </label>
-  <label class="field" title="Hide requests whose URL contains any of these (comma separated)">
-    <span class="field-label exc">Exclude</span>
-    <input id="excInput" type="search" placeholder="e.g. context, /heartbeat" autocomplete="off" spellcheck="false">
-  </label>
-  <div class="group"><span class="group-label">Method</span><div class="group" id="methodChips"></div></div>
-  <div class="group"><span class="group-label">Status</span><div class="group" id="statusChips"></div></div>
-  <div class="spacer"></div>
-  <button id="resetBtn" class="btn" title="Reset all filters"><span data-icon="reset"></span>Reset filters</button>
-</div>
-
 <div class="main">
   <aside class="list" id="listPane">
     <div class="list-scroll" id="list"></div>
-    <div class="list-foot"><kbd>/</kbd> filter &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> navigate &nbsp; <kbd>Esc</kbd> close menu</div>
+    <div class="list-foot"><kbd>/</kbd> filters &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> navigate &nbsp; <kbd>Esc</kbd> close popup</div>
   </aside>
   <div class="resizer" id="resizer"></div>
   <main class="detail" id="detail"></main>
@@ -360,7 +383,7 @@ const String logViewerHtml = r'''
     trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
     chevron: '<path d="M6 9l6 6 6-6"/>',
     eyeOff: '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24M1 1l22 22"/>',
-    terminal: '<path d="M4 17l6-6-6-6M12 19h8"/>',
+    eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
     clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
     cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
     check: '<path d="M20 6L9 17l-5-5"/>',
@@ -426,12 +449,6 @@ const String logViewerHtml = r'''
     if (isNaN(d.getTime())) return '';
     return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + fmtTime(id);
   }
-  function fmtBytes(n) {
-    if (n < 1024) return n + ' B';
-    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
-    return (n / 1024 / 1024).toFixed(2) + ' MB';
-  }
-  function byteSize(s) { try { return new Blob([s]).size; } catch (e) { return s.length; } }
   function parseUrl(u) {
     try { var x = new URL(u); return { host: x.host, path: x.pathname + x.search, pathname: x.pathname, params: Array.from(x.searchParams.entries()) }; }
     catch (e) { return { host: '', path: u || '', pathname: (u || '').split('?')[0], params: [] }; }
@@ -499,10 +516,10 @@ const String logViewerHtml = r'''
 
   function rowHtml(l) {
     var u = parseUrl(l.url), m = methodOf(l), id = idOf(l);
-    return '<div class="row' + (id === state.selectedId ? ' selected' : '') + '" data-id="' + esc(id) + '">' +
+    return '<div class="row' + (isPending(l) ? ' pending' : '') + (id === state.selectedId ? ' selected' : '') + '" data-id="' + esc(id) + '">' +
       '<span class="method ' + methodClass(m) + '">' + esc(m || '?') + '</span>' +
       '<div class="row-main"><div class="row-path" title="' + esc(l.url || '') + '">' + esc(u.path || l.url || '') + '</div>' +
-      '<div class="row-meta">' + esc(u.host) + (u.host ? ' · ' : '') + fmtTime(l.id) + '</div></div>' +
+      (u.host ? '<div class="row-meta">' + esc(u.host) + '</div>' : '') + '</div>' +
       '<div class="row-side"><span class="status s-' + statusClass(l) + '">' + (isPending(l) ? 'Pending' : esc(l.status)) + '</span>' +
       '<span class="dur' + (hasDuration(l) && l.duration >= 1000 ? ' slow' : '') + '">' + (hasDuration(l) ? fmtDur(l) : '…') + '</span></div>' +
       '</div>';
@@ -512,7 +529,21 @@ const String logViewerHtml = r'''
     return '<div class="empty"><div class="empty-icon">' + icon(iconName, 20) + '</div><div class="empty-title">' + title + '</div><div class="empty-sub">' + sub + '</div></div>';
   }
 
+  function renderFilterButton() {
+    var parts = [];
+    if (state.methods.size) parts.push('Method: ' + Array.from(state.methods).join(', '));
+    if (state.statuses.size) parts.push('Status: ' + Array.from(state.statuses).join(', '));
+    if (terms(state.include).length) parts.push('Include: ' + terms(state.include).join(', '));
+    if (terms(state.exclude).length) parts.push('Exclude: ' + terms(state.exclude).join(', '));
+    var badge = $('filterBadge');
+    badge.hidden = !parts.length;
+    badge.textContent = parts.length;
+    $('filterBtn').classList.toggle('active-filters', parts.length > 0);
+    $('filterBtn').title = parts.length ? 'Active filters:\n' + parts.join('\n') : 'Filter requests (/)';
+  }
+
   function renderList() {
+    renderFilterButton();
     var vis = visibleLogs();
     $('count').textContent = vis.length === logs.length
       ? logs.length + (logs.length === 1 ? ' request' : ' requests')
@@ -522,7 +553,25 @@ const String logViewerHtml = r'''
     } else if (!vis.length) {
       $('list').innerHTML = emptyState('filter', 'No matching requests', 'Nothing matches the current filters. Adjust them or reset.');
     } else {
-      $('list').innerHTML = vis.map(rowHtml).join('');
+      // If the user has scrolled down, keep the rows they are looking at in
+      // place when new requests are added above. At the very top, new
+      // requests simply appear (the list behaves as before).
+      var box = $('list'), anchor = null, anchorOffset = 0;
+      if (box.scrollTop > 2) {
+        var rowsBefore = box.querySelectorAll('.row');
+        for (var i = 0; i < rowsBefore.length; i++) {
+          if (rowsBefore[i].offsetTop + rowsBefore[i].offsetHeight > box.scrollTop) {
+            anchor = rowsBefore[i].getAttribute('data-id');
+            anchorOffset = rowsBefore[i].offsetTop - box.scrollTop;
+            break;
+          }
+        }
+      }
+      box.innerHTML = vis.map(rowHtml).join('');
+      if (anchor !== null) {
+        var again = box.querySelector('.row[data-id="' + anchor.replace(/"/g, '') + '"]');
+        if (again) box.scrollTop = again.offsetTop - anchorOffset;
+      }
     }
   }
 
@@ -540,30 +589,26 @@ const String logViewerHtml = r'''
   }
   function codeBlock(v) { return '<pre class="code">' + highlight(v) + '</pre>'; }
   function none(text, spinner) { return '<div class="none">' + (spinner ? '<span class="spinner"></span>' : '') + text + '</div>'; }
-  function stat(label, value, copyKey, cls) {
-    return '<div class="stat"><div class="stat-label"><span>' + label + '</span>' +
-      (copyKey ? '<button class="icon-btn tiny" data-copy="' + copyKey + '" title="Copy ' + label + '">' + icon('copy') + '</button>' : '') +
-      '</div><div class="stat-value ' + (cls || '') + '">' + esc(value) + '</div></div>';
+
+  function headerEntries(l) { return l.header && typeof l.header === 'object' ? Object.entries(l.header) : []; }
+
+  function headersTab(l) {
+    var headers = headerEntries(l);
+    return card('URL', 'url', '<pre class="code">' + escCode(l.url || '') + '</pre>') +
+      card('Request headers', headers.length ? 'header' : null, headers.length ? kvTable(headers) : none('No headers'), headers.length);
   }
 
   function requestTab(l) {
     var u = parseUrl(l.url);
-    var headers = l.header && typeof l.header === 'object' ? Object.entries(l.header) : [];
-    var h = card('URL', 'url', '<pre class="code">' + escCode(l.url || '') + '</pre>');
+    var h = '';
     if (u.params.length) h += card('Query parameters', null, kvTable(u.params), u.params.length);
-    h += card('Headers', headers.length ? 'header' : null, headers.length ? kvTable(headers) : none('No headers'), headers.length);
     h += card('Body', hasValue(l.request) ? 'request' : null, hasValue(l.request) ? codeBlock(l.request) : none('No request body'));
     return h;
   }
 
   function responseTab(l) {
     var pending = isPending(l);
-    var body = pretty(l.response);
-    var h = '<div class="stats">' +
-      stat('Status', statusText(l), 'status', 't-' + statusClass(l)) +
-      stat('Duration', fmtDur(l), 'duration', hasDuration(l) && l.duration >= 1000 ? 't-warn' : '') +
-      stat('Size', pending ? '—' : fmtBytes(byteSize(body)), null) +
-      '</div>';
+    var h = '';
     if (pending) h += card('Body', null, none('Waiting for response…', true));
     else h += card('Body', hasValue(l.response) ? 'response' : null, hasValue(l.response) ? codeBlock(l.response) : none('Empty response'));
     return h;
@@ -577,9 +622,9 @@ const String logViewerHtml = r'''
       pane.removeAttribute('data-shown-id');
       return;
     }
-    var prevBody = $('detailBody');
-    var keepScroll = prevBody && pane.getAttribute('data-shown-id') === idOf(l) && pane.getAttribute('data-shown-tab') === state.tab;
-    var scrollTop = keepScroll ? prevBody.scrollTop : 0;
+    var sameLog = pane.getAttribute('data-shown-id') === idOf(l);
+    var sameTab = sameLog && pane.getAttribute('data-shown-tab') === state.tab;
+    var scrollTop = pane.scrollTop;
     var menuOpen = $('copyMenu') && !$('copyMenu').hidden && pane.getAttribute('data-shown-id') === idOf(l);
     var m = methodOf(l), sc = statusClass(l);
 
@@ -597,32 +642,40 @@ const String logViewerHtml = r'''
             '<span class="meta-item">' + icon('cal', 13) + fmtDateTime(l.id) + '</span>' +
           '</div>' +
           '<div class="dh-actions">' +
-            '<button class="btn" data-action="hide" title="Add this endpoint to the Exclude filter">' + icon('eyeOff') + 'Hide endpoint</button>' +
-            '<button class="btn" data-copy="curl" title="Copy as cURL command">' + icon('terminal') + 'cURL</button>' +
-            '<div class="split">' +
-              '<button class="btn btn-primary" data-copy="all" title="Copy the selected fields">' + icon('copy') + 'Copy all</button>' +
-              '<button class="btn btn-primary split-toggle" data-action="copy-menu" title="Choose what Copy all includes">' + icon('chevron') + '</button>' +
-              '<div class="menu" id="copyMenu"' + (menuOpen ? '' : ' hidden') + '>' +
-                '<div class="menu-title">Copy all includes</div>' +
-                FIELDS.map(function (f) {
-                  return '<label class="menu-item"><input type="checkbox" data-field="' + f[0] + '"' + (state.copyFields[f[0]] ? ' checked' : '') + '>' + f[1] + '</label>';
-                }).join('') +
-                '<div class="menu-sep"></div>' +
-                '<div class="menu-links"><button class="icon-btn" data-action="fields-all">Select all</button><button class="icon-btn" data-action="fields-none">Clear</button></div>' +
-              '</div>' +
-            '</div>' +
+            (isHidden(l)
+              ? '<button class="btn" data-action="show" title="Remove the Exclude filters that hide this endpoint">' + icon('eye') + 'Show endpoint</button>'
+              : '<button class="btn" data-action="hide" title="Add this endpoint to the Exclude filter">' + icon('eyeOff') + 'Hide endpoint</button>') +
           '</div>' +
         '</div>' +
       '</div>' +
       '<div class="tabs" role="tablist">' +
+        '<button class="tab' + (state.tab === 'headers' ? ' active' : '') + '" data-tab="headers" role="tab">Headers <span class="tab-count">' + headerEntries(l).length + '</span></button>' +
         '<button class="tab' + (state.tab === 'request' ? ' active' : '') + '" data-tab="request" role="tab">Request</button>' +
         '<button class="tab' + (state.tab === 'response' ? ' active' : '') + '" data-tab="response" role="tab">Response <span class="status s-' + sc + '">' + (isPending(l) ? '…' : esc(l.status)) + '</span></button>' +
+        '<div class="tabs-actions">' +
+          '<div class="split">' +
+            '<button class="btn btn-primary" data-copy="all" title="Copy the selected fields">' + icon('copy') + 'Copy all</button>' +
+            '<button class="btn btn-primary split-toggle" data-action="copy-menu" title="Choose what Copy all includes">' + icon('chevron') + '</button>' +
+            '<div class="menu" id="copyMenu"' + (menuOpen ? '' : ' hidden') + '>' +
+              '<div class="menu-title">Copy all includes</div>' +
+              FIELDS.map(function (f) {
+                return '<label class="menu-item"><input type="checkbox" data-field="' + f[0] + '"' + (state.copyFields[f[0]] ? ' checked' : '') + '>' + f[1] + '</label>';
+              }).join('') +
+              '<div class="menu-sep"></div>' +
+              '<div class="menu-links"><button class="icon-btn" data-action="fields-all">Select all</button><button class="icon-btn" data-action="fields-none">Clear</button></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
       '</div>' +
-      '<div class="detail-body" id="detailBody">' + (state.tab === 'request' ? requestTab(l) : responseTab(l)) + '</div>';
+      '<div class="detail-body" id="detailBody">' + (state.tab === 'headers' ? headersTab(l) : state.tab === 'request' ? requestTab(l) : responseTab(l)) + '</div>';
 
     pane.setAttribute('data-shown-id', idOf(l));
     pane.setAttribute('data-shown-tab', state.tab);
-    if (keepScroll) $('detailBody').scrollTop = scrollTop;
+    // Same request & tab (live update): keep position. New tab: keep the tabs
+    // pinned where they were. New request: start from the top.
+    if (sameTab) pane.scrollTop = scrollTop;
+    else if (sameLog) pane.scrollTop = Math.min(scrollTop, pane.querySelector('.tabs').offsetTop);
+    else pane.scrollTop = 0;
   }
 
   var listQueued = false, detailQueued = false;
@@ -665,16 +718,6 @@ const String logViewerHtml = r'''
       if (k === 'request' && !hasValue(l.request)) return null;
       return f[1] + ':\n' + (v || '(empty)');
     }).filter(function (x) { return x !== null; }).join('\n\n');
-  }
-  function shq(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
-  function curl(l) {
-    var m = methodOf(l).split('_')[0] || 'GET';
-    var parts = ['curl -X ' + m + ' ' + shq(l.url || '')];
-    if (l.header && typeof l.header === 'object') {
-      Object.keys(l.header).forEach(function (k) { parts.push('-H ' + shq(k + ': ' + l.header[k])); });
-    }
-    if (hasValue(l.request)) parts.push('--data-raw ' + shq(typeof l.request === 'string' ? l.request : JSON.stringify(l.request)));
-    return parts.join(' \\\n  ');
   }
   function copyText(text, label) {
     function done() { toast((label || 'Text') + ' copied to clipboard'); }
@@ -723,12 +766,34 @@ const String logViewerHtml = r'''
   $('incInput').value = state.include;
   $('excInput').value = state.exclude;
   $('incInput').addEventListener('input', function () { state.include = this.value; saveFilters(); scheduleRender(); });
-  $('excInput').addEventListener('input', function () { state.exclude = this.value; saveFilters(); scheduleRender(); });
+  $('excInput').addEventListener('input', function () { state.exclude = this.value; saveFilters(); scheduleRender(true); });
   $('resetBtn').addEventListener('click', function () {
     state.methods.clear(); state.statuses.clear(); state.include = ''; state.exclude = '';
     $('incInput').value = ''; $('excInput').value = '';
-    saveFilters(); scheduleRender();
+    saveFilters(); scheduleRender(true);
   });
+
+  function setFilterPanel(open, focus) {
+    $('filterPanel').hidden = !open;
+    if (open && focus) $('incInput').focus();
+  }
+  $('filterBtn').addEventListener('click', function () { setFilterPanel($('filterPanel').hidden); });
+  $('filterDone').addEventListener('click', function () { setFilterPanel(false); });
+
+  function excludeTermsMatching(l) {
+    var url = String(l.url || '').toLowerCase();
+    return terms(state.exclude).filter(function (t) { return url.indexOf(t) !== -1; });
+  }
+  function isHidden(l) { return excludeTermsMatching(l).length > 0; }
+  function showEndpoint(l) {
+    var remove = excludeTermsMatching(l);
+    state.exclude = state.exclude.split(',').map(function (t) { return t.trim(); })
+      .filter(function (t) { return t && remove.indexOf(t.toLowerCase()) === -1; }).join(', ');
+    $('excInput').value = state.exclude;
+    saveFilters();
+    scheduleRender(true);
+    toast('Showing requests matching ' + remove.join(', '));
+  }
 
   function hideEndpoint(l) {
     var path = parseUrl(l.url).pathname || l.url || '';
@@ -738,8 +803,8 @@ const String logViewerHtml = r'''
       state.exclude = state.exclude.trim() ? state.exclude.replace(/[,\s]+$/, '') + ', ' + path : path;
       $('excInput').value = state.exclude;
       saveFilters();
-      scheduleRender();
     }
+    scheduleRender(true);
     toast('Hiding requests matching ' + path);
   }
 
@@ -756,8 +821,7 @@ const String logViewerHtml = r'''
       if (k === 'all') {
         if (!FIELDS.some(function (f) { return state.copyFields[f[0]]; })) { toast('Choose at least one field to copy'); return; }
         copyText(allText(l), 'Request details');
-      } else if (k === 'curl') copyText(curl(l), 'cURL command');
-      else copyText(fieldText(k, l), LABELS[k]);
+      } else copyText(fieldText(k, l), LABELS[k]);
       return;
     }
     var t = e.target.closest('[data-tab]');
@@ -767,6 +831,7 @@ const String logViewerHtml = r'''
       var action = a.getAttribute('data-action');
       if (action === 'copy-menu') { $('copyMenu').hidden = !$('copyMenu').hidden; }
       else if (action === 'hide') hideEndpoint(l);
+      else if (action === 'show') showEndpoint(l);
       else if (action === 'fields-all' || action === 'fields-none') {
         FIELDS.forEach(function (f) { state.copyFields[f[0]] = action === 'fields-all'; });
         store.set('copyFields', state.copyFields);
@@ -780,8 +845,10 @@ const String logViewerHtml = r'''
     if (f) { state.copyFields[f] = e.target.checked; store.set('copyFields', state.copyFields); }
   });
   document.addEventListener('click', function (e) {
+    if (!e.target.isConnected) return; // element was re-rendered by this click
     var menu = $('copyMenu');
     if (menu && !menu.hidden && !e.target.closest('.split')) menu.hidden = true;
+    if (!$('filterPanel').hidden && !e.target.closest('.fwrap')) setFilterPanel(false);
   });
 
   document.addEventListener('keydown', function (e) {
@@ -789,11 +856,12 @@ const String logViewerHtml = r'''
     var typing = tag === 'input' || tag === 'textarea';
     if (e.key === 'Escape') {
       var menu = $('copyMenu'); if (menu) menu.hidden = true;
+      setFilterPanel(false);
       if (typing) e.target.blur();
       return;
     }
     if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === '/') { e.preventDefault(); $('incInput').focus(); return; }
+    if (e.key === '/') { e.preventDefault(); setFilterPanel(true, true); return; }
     var down = e.key === 'ArrowDown' || e.key === 'j', up = e.key === 'ArrowUp' || e.key === 'k';
     if (down || up) {
       var vis = visibleLogs(); if (!vis.length) return;
